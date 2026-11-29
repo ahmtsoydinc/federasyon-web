@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       animalType, breed, gender, species, color, braceletYear, braceletNumber,
       chipNumber, tattooLeftEar, tattooRightEar, birthMonth, birthYear,
       individualScore, judgeStrengths, judgeRecommendations, awards,
-      collectionGroupId, status, rejectionNote,
+      collectionGroupId, entryType, status, rejectionNote,
     } = body
 
     const updated = await prisma.competitionAnimal.update({
@@ -52,6 +52,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         ...(judgeRecommendations !== undefined && { judgeRecommendations }),
         ...(awards !== undefined && { awards: JSON.stringify(awards) }),
         ...(collectionGroupId !== undefined && { collectionGroupId: collectionGroupId ? parseInt(collectionGroupId) : null }),
+        ...(entryType !== undefined && { entryType }),
         ...(status !== undefined && { status }),
         ...(rejectionNote !== undefined && { rejectionNote }),
       },

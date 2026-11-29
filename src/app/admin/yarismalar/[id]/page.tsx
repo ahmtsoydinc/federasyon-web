@@ -29,6 +29,8 @@ interface AwardType { id: number; name: string }
 interface EditForm {
   animalType: string; breed: string; gender: string; species: string; color: string
   braceletYear: string; braceletNumber: string; chipNumber: string; cageNumber: string; status: string
+  entryType?: string
+  collectionGroupId?: string
 }
 
 export default function YarismaDetailPage() {
@@ -44,6 +46,11 @@ export default function YarismaDetailPage() {
   const [scores, setScores] = useState<Record<number, { score: string; groupScore: string; selectedAwards: string[] }>>({})
   const [saving, setSaving] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
+  // Koleksiyon dönüşüm state
+  const [convertAnimal, setConvertAnimal] = useState<Animal | null>(null)
+  const [convertGroups, setConvertGroups] = useState<any[]>([])
+  const [convertGroupId, setConvertGroupId] = useState<string>("")
+  const [converting, setConverting] = useState(false)
 
   // Rol kontrolü
   const [userRole, setUserRole] = useState<string | null>(null)
@@ -180,7 +187,12 @@ export default function YarismaDetailPage() {
       chipNumber: animal.chipNumber ?? '',
       cageNumber: animal.cageNumber ? String(animal.cageNumber) : '',
       status: animal.status,
+      entryType: (animal as any).entryType ?? 'SINGLE',
+      collectionGroupId: (animal as any).collectionGroupId ? String((animal as any).collectionGroupId) : '',
     })
+    fetch(`/api/collection-groups?competitionId=${id}`).then(r => r.json()).then(data => {
+      setConvertGroups(Array.isArray(data) ? data : [])
+    }).catch(() => setConvertGroups([]))
   }
 
   const handleEditSave = async () => {
@@ -200,6 +212,8 @@ export default function YarismaDetailPage() {
         chipNumber: editForm.chipNumber || null,
         cageNumber: editForm.cageNumber ? parseInt(editForm.cageNumber) : null,
         status: editForm.status,
+        entryType: (editForm as any).entryType,
+        collectionGroupId: (editForm as any).collectionGroupId ? parseInt((editForm as any).collectionGroupId) : null,
       }),
     })
     setEditSaving(false)
@@ -232,6 +246,63 @@ export default function YarismaDetailPage() {
   }
 
   const assocApprovedCount = animals.filter(a => a.status === 'assoc_approved').length
+
+  // Koleksiyona çevir - modal aç
+  const openConvertModal = async (animal: Animal) => {
+    setConvertAnimal(animal)
+    setConvertGroupId('')
+    try {
+      const res = await fetch(`/api/collection-groups?competitionId=${id}`)
+      const data = await res.json()
+      const available = Array.isArray(data) ? data.filter((g: any) => (g.animals?.length ?? 0) < 4) : []
+      setConvertGroups(available)
+    } catch {
+      setConvertGroups([])
+    }
+  }
+
+  // Teke çevir
+  const handleConvertToSingle = async (animalId: number) => {
+    if (!confirm('Bu hayvanı koleksiyondan çıkarıp Teke çevirmek istiyor musunuz?')) return
+    try {
+      await fetch(`/api/competition-animals/${animalId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entryType: 'SINGLE', collectionGroupId: null }),
+      })
+      fetchAnimals()
+    } catch {
+      alert('Hata oluştu')
+    }
+  }
+
+  // Koleksiyona çevir - kaydet
+  const handleConvertToCollection = async () => {
+    if (!convertAnimal) return
+    setConverting(true)
+    try {
+      let groupId: number | null = convertGroupId ? parseInt(convertGroupId) : null
+      if (!groupId) {
+        const res = await fetch('/api/collection-groups', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ competitionId: id, memberId: convertAnimal.member.id }),
+        })
+        const data = await res.json()
+        if (!res.ok) { alert(data.error || 'Grup oluşturulamadı'); setConverting(false); return }
+        groupId = data.id
+      }
+      const res2 = await fetch(`/api/competition-animals/${convertAnimal.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entryType: 'COLLECTION', collectionGroupId: groupId }),
+      })
+      if (!res2.ok) { const d = await res2.json(); alert(d.error || 'Dönüştürme başarısız') }
+      else { setConvertAnimal(null); fetchAnimals() }
+    } catch { alert('Hata oluştu') }
+    setConverting(false)
+  }
+
 
   return (
     <div>
@@ -569,12 +640,68 @@ export default function YarismaDetailPage() {
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-400" />
               </div>
             </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Kayıt Tipi</label>
+                <div className="flex gap-2 mb-2">
+                  <button type="button"
+                    onClick={() => setEditForm(f => f ? { ...f, entryType: 'SINGLE', collectionGroupId: '' } as any : f)}
+                    className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors ${(editForm as any)?.entryType !== 'COLLECTION' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>Tek</button>
+                  <button type="button"
+                    onClick={() => setEditForm(f => f ? { ...f, entryType: 'COLLECTION' } as any : f)}
+                    className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors ${(editForm as any)?.entryType === 'COLLECTION' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>Koleksiyon</button>
+                </div>
+                {(editForm as any)?.entryType === 'COLLECTION' && (
+                  <select value={(editForm as any)?.collectionGroupId ?? ''}
+                    onChange={e => setEditForm(f => f ? { ...f, collectionGroupId: e.target.value } as any : f)}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-purple-400 bg-white">
+                    <option value="">Yeni Koleksiyon Oluştur</option>
+                    {convertGroups.filter((g: any) => (g.animals?.length ?? 0) < 4 || String(g.id) === (editForm as any)?.collectionGroupId).map((g: any) => (
+                      <option key={g.id} value={g.id}>Kol. {g.groupNumber} — {g.animals?.length ?? 0}/4 hayvan</option>
+                    ))}
+                  </select>
+                )}
+              </div>
             <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
               <button onClick={() => { setEditingAnimal(null); setEditForm(null) }}
                 className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">İptal</button>
               <button onClick={handleEditSave} disabled={editSaving}
                 className="px-5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">
                 {editSaving ? 'Kaydediliyor...' : 'Kaydet'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Koleksiyona Çevir Modal */}
+      {convertAnimal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 className="font-bold text-lg text-gray-800 mb-1">Koleksiyona Çevir</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              <span className="font-medium text-gray-700">{convertAnimal.member.name}</span>
+              {' — '}{convertAnimal.species} / {convertAnimal.color}
+            </p>
+            <div className="mb-5">
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">Koleksiyon Grubu</label>
+              <select value={convertGroupId} onChange={e => setConvertGroupId(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-purple-400 bg-white">
+                <option value="">Yeni Koleksiyon Oluştur</option>
+                {convertGroups.map((g: any) => (
+                  <option key={g.id} value={g.id}>Kol. {g.groupNumber} — {g.animals?.length ?? 0}/4 hayvan</option>
+                ))}
+              </select>
+              {convertGroups.length === 0 && (
+                <p className="text-xs text-gray-400 mt-1">Uygun koleksiyon grubu yok; yeni oluşturulacak.</p>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <button onClick={handleConvertToCollection} disabled={converting}
+                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-50 transition-colors">
+                {converting ? 'Çevriliyor…' : 'Koleksiyona Çevir'}
+              </button>
+              <button onClick={() => setConvertAnimal(null)}
+                className="border border-gray-300 text-gray-600 px-5 py-2.5 rounded-xl text-sm hover:bg-gray-50 transition-colors">
+                İptal
               </button>
             </div>
           </div>

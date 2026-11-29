@@ -54,6 +54,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       'Koleksiyon No': a.collectionGroup ? `Koleksiyon ${a.collectionGroup.groupNumber}` : '—',
       'Bilezik Yılı': a.braceletYear ?? '—',
       'Bilezik No': a.braceletNumber ?? '—',
+      'Çip No (Tavşan)': a.chipNumber ?? '—',
+      'Sol Kulak Dövme': a.tattooLeftEar ?? '—',
+      'Sağ Kulak Dövme': a.tattooRightEar ?? '—',
+      'Doğum Ay/Yıl': (a.birthMonth && a.birthYear) ? (a.birthMonth + '/' + a.birthYear) : (a.birthYear ?? '—'),
       'Bireysel Puan': a.individualScore ?? '—',
       'Grup Puanı': a.collectionGroup?.groupScore ?? '—',
       'Ödüller': awards.join(', ') || '—',
@@ -72,7 +76,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const colWidths = [
     { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 6 }, { wch: 8 },
     { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 14 }, { wch: 10 },
-    { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 30 }, { wch: 20 }, { wch: 25 },
+    { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 30 }, { wch: 20 }, { wch: 25 },
     { wch: 10 }, { wch: 15 }, { wch: 25 },
   ]
   ws['!cols'] = colWidths
