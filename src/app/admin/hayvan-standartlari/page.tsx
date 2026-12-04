@@ -77,6 +77,25 @@ export default function HayvanStandartlariPage() {
   useEffect(() => {
     if (tab === 'liste') fetchList()
   }, [tab, fetchList])
+  const [downloading, setDownloading] = useState(false)
+  const handleDownload = async () => {
+    setDownloading(true)
+    try {
+      const res = await fetch('/api/animal-standards/export')
+      if (!res.ok) { alert('Indirme hatasi olustu'); return }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'hayvan-standartlari.xlsx'
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e: any) {
+      alert('Hata: ' + (e?.message ?? 'Bilinmeyen hata'))
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   // --- Düzenle ---
   const [editingRecord, setEditingRecord] = useState<Standard | null>(null)
@@ -247,6 +266,13 @@ export default function HayvanStandartlariPage() {
             </select>
             <button onClick={fetchList} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm text-gray-700 transition-colors">
               🔍 Ara
+            </button>
+            <button
+              onClick={handleDownload}
+              disabled={downloading}
+              className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {downloading ? '⏳ İndiriliyor...' : '⬇️ Excel İndir'}
             </button>
           </div>
 
